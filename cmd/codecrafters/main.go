@@ -28,6 +28,7 @@ EXAMPLES
   $ codecrafters submit -m "msg"   # Commit changes & run tests with a custom commit message
   $ codecrafters test              # Run tests without committing changes
   $ codecrafters test --previous   # Run tests for all previous stages and the current stage without committing changes
+  $ codecrafters completion zsh    # Generate shell completions for zsh
 
 COMMANDS
   submit:           Commit changes & run tests
@@ -35,6 +36,7 @@ COMMANDS
   task:             View current stage instructions
   update-buildpack: Update language version
   ping:             Test the connection to a CodeCrafters repository
+  completion:       Generate shell completions for bash, zsh, or fish
   help:             Show usage instructions
 
 VERSION
@@ -111,6 +113,12 @@ func run() error {
 		return commands.UpdateBuildpackCommand()
 	case "ping":
 		return commands.PingCommand()
+	case "completion":
+		if flag.NArg() != 2 {
+			fmt.Print(commands.CompletionUsage())
+			return nil
+		}
+		return commands.CompletionCommand(flag.Arg(1))
 	case "help",
 		"": // no argument
 		flag.Usage()
