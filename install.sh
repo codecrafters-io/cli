@@ -36,8 +36,33 @@ armv8* | arm64* | aarch64*)
 	;;
 esac
 
-INSTALL_DIR=${INSTALL_DIR:-/usr/local/bin}
+if CURR_INSTALL=$(command -v codecrafters 2>/dev/null); then
+	CURR_INSTALL_DIR=$(dirname "$CURR_INSTALL")
+fi
+
+INSTALL_DIR=${INSTALL_DIR:-${CURR_INSTALL_DIR:-/usr/local/bin}}
 INSTALL_PATH=${INSTALL_PATH:-$INSTALL_DIR/codecrafters}
+INSTALL_DIR=$(dirname "$INSTALL_PATH")
+
+if command -v brew >/dev/null 2>&1 &&
+	BREW_CELLAR=$(brew --cellar codecrafters 2>/dev/null); then
+	for keg in "$BREW_CELLAR"/*/bin/codecrafters; do
+		if [[ "$INSTALL_PATH" -ef "$keg" ]]; then
+			cat >&2 <<-'EOF'
+			Your existing CodeCrafters CLI installation is managed by Homebrew.
+
+			To upgrade it, run:
+
+			    brew upgrade codecrafters
+
+			If Homebrew reports a trust error, first run:
+
+			    brew trust --formula codecrafters-io/tap/codecrafters
+			EOF
+			exit 1
+		fi
+	done
+fi
 
 DOWNLOAD_URL="https://github.com/codecrafters-io/cli/releases/download/${VERSION}/${VERSION}_${OS}_${ARCH}.tar.gz"
 
@@ -91,3 +116,23 @@ fi
 
 echo ""
 echo -e "${GREEN}✔︎${NC} CodeCrafters CLI installed! ${MUTED}Version: $("$INSTALL_PATH" --version)${NC}"
+
+hash -r
+RESOLVED_INSTALL=$(command -v codecrafters 2>/dev/null || true)
+if [[ "${INSTALL_PATH##*/}" != codecrafters ]]; then
+	RUN_PATH=$INSTALL_PATH
+	if [[ "$RUN_PATH" != */* ]]; then
+		RUN_PATH=./$RUN_PATH
+	fi
+	echo ""
+	printf '%bWarning:%b The installed executable is named %s.\n' "$MUTED" "$NC" "${INSTALL_PATH##*/}"
+	printf '         Run it directly with %q\n' "$RUN_PATH"
+elif [[ -z "$RESOLVED_INSTALL" ]]; then
+	echo ""
+	echo -e "${MUTED}Warning:${NC} Installed to ${INSTALL_PATH}, but 'codecrafters' is not in your PATH."
+	echo -e "         Add ${INSTALL_DIR} to your PATH to run it directly."
+elif ! [[ "$INSTALL_PATH" -ef "$RESOLVED_INSTALL" ]]; then
+	echo ""
+	echo -e "${MUTED}Warning:${NC} Installed to ${INSTALL_PATH}, but 'codecrafters' currently resolves to ${RESOLVED_INSTALL}."
+	echo -e "         Your new installation will be shadowed unless ${INSTALL_DIR} appears earlier in your PATH."
+fi
